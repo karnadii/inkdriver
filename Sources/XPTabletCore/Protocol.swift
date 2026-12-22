@@ -42,12 +42,32 @@ public enum Device {
     /// Every model this driver matches on HID enumeration.
     public static let supportedProductIDs: [Int] = [productID, deco01ProductID]
 
-    /// Apply the raw sensor range of a matched model. The V3's range is the
-    /// default above; the original Deco 01 uses half of it in each axis.
-    public static func applyModelDefaults(matchedProductID: Int) {
-        if matchedProductID == deco01ProductID {
+    /// The product ID of the tablet actually opened. Set by
+    /// `applyModelDefaults`; injected events use it so applications see the
+    /// real model rather than always the V3's ID.
+    public static var matchedProductID: Int = productID
+
+    /// Apply the raw sensor range and pressure ceiling of a matched model.
+    /// Every value is set explicitly for each known model, so a later match
+    /// cannot inherit a previous model's smaller range.
+    public static func applyModelDefaults(matchedProductID id: Int) {
+        matchedProductID = id
+        switch id {
+        case deco01ProductID:
+            // Measured with an edge trace; matches the digitizer descriptor's
+            // logical maxima. The pen is the 8192-level one (descriptor max
+            // 0x1FFF), so the vendor's `& 0x1f` high-byte mask applies.
             maxX = 25400
             maxY = 15875
+            maxPressure = 8191
+            pressureHighMask = 0x1F
+        case productID:
+            maxX = 50800
+            maxY = 31750
+            maxPressure = 16383
+            pressureHighMask = 0x3F
+        default:
+            break
         }
     }
 
@@ -82,12 +102,14 @@ public enum Device {
     public static var maxX: UInt32 = 50800
     public static var maxY: UInt32 = 31750
 
-    /// Maximum pressure. Verified on hardware: a hard press ramps the raw value
-    /// smoothly to exactly 16383, and the high byte never exceeds 0x3f, so the
-    /// field is 14-bit. The vendor applies its `& 0x1f` mask only to devices whose
-    /// maximum is <= 0x2000; `CTablet::OnPostTabletMouseData` switches to the full
-    /// 16-bit read when the device's maximum is larger, which is our case.
-    public static let maxPressure: UInt16 = 16383
+    /// Maximum pressure. Set per matched model by `Device.applyModelDefaults`:
+    /// the V3 reaches 16383 (14-bit, verified on hardware), the original
+    /// Deco 01 is an 8192-level pen (digitizer descriptor max 0x1FFF).
+    public static var maxPressure: UInt16 = 16383
+
+    /// Mask applied to the pressure high byte. The vendor masks `& 0x1f` for
+    /// devices whose maximum is <= 0x2000 and reads 16 bits otherwise.
+    public static var pressureHighMask: UInt8 = 0x3F
 
     /// Raw tilt ceiling. The vendor clamps tilt to +/-60 before use
     /// (`DAT_10001d040` = 0xC4 = -60, `DAT_10001d050` = 0x3C = 60).
@@ -251,12 +273,15 @@ public enum ReportDecoder {
         }
 
         // The Deco 01 (non-V3) sends 10-byte reports: the same layout without
-        // the X/Y high-bit bytes [10] and [11]. The V3 sends 12.
-        let xHigh: UInt32 = bytes.count > 10 ? UInt32(bytes[10]) << 16 : 0
-        let yHigh: UInt32 = bytes.count > 11 ? UInt32(bytes[11]) << 16 : 0
+        // the X/Y high-bit bytes [10] and [11]. The V3 sends 12. Take both high
+        // bytes only when the report is complete, so an 11-byte report is never
+        // half-decoded.
+        let hasHighBits = bytes.count >= 12
+        let xHigh: UInt32 = hasHighBits ? UInt32(bytes[10]) << 16 : 0
+        let yHigh: UInt32 = hasHighBits ? UInt32(bytes[11]) << 16 : 0
         let x = UInt32(bytes[2]) | (UInt32(bytes[3]) << 8) | xHigh
         let y = UInt32(bytes[4]) | (UInt32(bytes[5]) << 8) | yHigh
-        let pressure = UInt16(bytes[6]) | (UInt16(bytes[7] & 0x3F) << 8)
+        let pressure = UInt16(bytes[6]) | (UInt16(bytes[7] & Device.pressureHighMask) << 8)
 
         // Express keys are not yet characterised on hardware. If the status high
         // nibble is something other than the pen values 0xA0/0xC0, surface it as

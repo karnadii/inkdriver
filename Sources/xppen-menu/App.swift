@@ -623,7 +623,7 @@ struct SettingsView: View {
                             get: { Int(model.config.penDownPressureThreshold ?? 1) },
                             set: { model.config.penDownPressureThreshold = UInt16(max(0, $0)); model.apply() }),
                         in: 0...200)
-                Text("Pressure is 14-bit (0…16383). A threshold of 0 uses the tip switch alone.")
+                Text("Pressure range: 0…\(Device.maxPressure). A threshold of 0 uses the tip switch alone.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Tilt") {

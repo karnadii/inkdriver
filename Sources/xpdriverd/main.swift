@@ -114,7 +114,7 @@ driver.onEvent = { event in
 
 driver.start()
 if !driver.tabletConnected {
-    log("no tablet found (VID 0x\(String(Device.vendorID, radix: 16)) PID 0x\(String(Device.productID, radix: 16)))")
+    log("no tablet found (VID 0x\(String(Device.vendorID, radix: 16)) PID \(Device.supportedProductIDs.map { "0x" + String($0, radix: 16) }.joined(separator: "/")))")
     log("Plug the tablet in, and make sure no other driver holds it:")
     log("  pgrep -fl 'XPPen|XTouchDriver|PenTabletInfo'")
     exit(1)

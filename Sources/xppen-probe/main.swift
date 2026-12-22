@@ -450,7 +450,7 @@ let discovery = HIDDiscovery()
 
 guard !discovery.interfaces.isEmpty else {
     print("No HID interface with VID 0x\(String(Device.vendorID, radix: 16)) "
-        + "PID 0x\(String(Device.productID, radix: 16)) found.")
+        + "PID \(Device.supportedProductIDs.map { "0x" + String($0, radix: 16) }.joined(separator: "/")) found.")
     print("Is the tablet plugged in? Is another driver holding it?")
     print("Check with: pgrep -fl 'XPPen|XTouchDriver|PenTabletInfo'")
     exit(1)
@@ -475,8 +475,14 @@ guard let pen = discovery.penInterface else {
     exit(1)
 }
 
+// The attached model may not be the V3 the static defaults describe: apply its
+// range and pressure ceiling so the normalised values in the watch output are
+// meaningful. `--raw` still prints the untouched bytes, which is what to check
+// for a wrapped pressure value.
+Device.applyModelDefaults(matchedProductID: pen.productID)
+
 if !options.watch {
-    print("\nPen stream: \(pen.label), report ID \(Device.penReportID), \(Device.inputReportLength) bytes.")
+    print("\nPen stream: \(pen.label), report ID \(Device.penReportID), \(pen.maxInputReportSize) bytes.")
     print("Run `xppen-probe --watch --init`, then move the pen.")
     exit(0)
 }

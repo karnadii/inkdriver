@@ -3,7 +3,7 @@
 # InkDriver: native arm64 driver + menu-bar app for the XP-Pen Deco 01 V3
 
 > **This fork (`intel` branch)** adds support for the original XP-Pen Deco 01
-> (`0x0902`) and ships an **Intel (x86_64)** build alongside the arm64 one. See
+> (`0x0902`) and ships an **Intel (x86_64)** build. See
 > [Fork notes](#fork-notes) at the bottom.
 
 A from-scratch, open-source macOS driver for the **XP-Pen Deco 01 V3**:
@@ -473,9 +473,11 @@ the `intel` branch (the default branch of the fork). Changes on top of upstream
   **10-byte** pen input reports with the same layout as the V3's first 10 bytes
   (no X/Y high-bit bytes) and its raw coordinate range is **25400 × 15875**,
   applied automatically per matched model. Verified on hardware: handshake,
-  position, pressure, both barrel buttons and all 8 express keys.
+  position, full-scale pressure (a hard press peaks at exactly 8191), both
+  barrel buttons and all 8 express keys.
   Tilt is not reported by the original Deco 01's pen.
-- **Intel (x86_64) build.** The release assets include an Intel build of
-  `InkDriver.app` so the driver runs on Intel Macs, not just Apple Silicon.
+- **Intel (x86_64) build.** The releases of this fork contain an Intel build of
+  `InkDriver.app`; the upstream arm64 build is not part of them.
 
-Both patches are small and model-guarded; the V3 behaviour is unchanged.
+The changes are model-guarded: no change is expected for a V3 used alone, but
+this fork has not been retested on V3 hardware.

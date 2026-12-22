@@ -34,6 +34,8 @@ public struct TabletInterface {
     public let maxInputReportSize: Int
     public let maxOutputReportSize: Int
     public let product: String
+    public let productID: Int
+    public let locationID: Int
     public let role: InterfaceRole
 
     public var label: String {
@@ -90,8 +92,6 @@ public final class HIDDiscovery {
         interfaces = set.map { device in
             let page = intProperty(device, kIOHIDPrimaryUsagePageKey) ?? 0
             let usage = intProperty(device, kIOHIDPrimaryUsageKey) ?? 0
-            let productID = intProperty(device, kIOHIDProductIDKey) ?? 0
-            Device.applyModelDefaults(matchedProductID: productID)
             let role: InterfaceRole
             if page == Device.penUsagePage { role = .pen }
             else if page == 0x0D { role = .digitizer }
@@ -104,10 +104,14 @@ public final class HIDDiscovery {
                 maxInputReportSize: intProperty(device, kIOHIDMaxInputReportSizeKey) ?? 0,
                 maxOutputReportSize: intProperty(device, kIOHIDMaxOutputReportSizeKey) ?? 0,
                 product: stringProperty(device, kIOHIDProductKey) ?? "(unnamed)",
+                productID: intProperty(device, kIOHIDProductIDKey) ?? 0,
+                locationID: intProperty(device, kIOHIDLocationIDKey) ?? 0,
                 role: role
             )
         }
-        .sorted { $0.role.rawValue < $1.role.rawValue }
+        // Deterministic when two tablets are attached: same role first, then
+        // the physical device by location.
+        .sorted { ($0.role.rawValue, $0.locationID) < ($1.role.rawValue, $1.locationID) }
     }
 
     public var penInterface: TabletInterface? {

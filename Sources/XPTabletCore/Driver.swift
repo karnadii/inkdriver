@@ -121,9 +121,18 @@ public final class Driver {
         guard let pen = discovery?.penInterface else {
             tabletConnected = false
             emit(.tabletConnected(false))
-            emit(.message("no tablet found (VID 0x\(String(Device.vendorID, radix: 16)) PID 0x\(String(Device.productID, radix: 16)))"))
+            let ids = Device.supportedProductIDs.map { "0x" + String($0, radix: 16) }.joined(separator: "/")
+            emit(.message("no tablet found (VID 0x\(String(Device.vendorID, radix: 16)) PID \(ids))"))
             return
         }
+
+        // The mapper was built in init(), before the tablet was known, so it
+        // copied the V3 defaults. Apply the matched model's range and pressure
+        // ceiling now and rebuild it: without this, a fresh install of the
+        // original Deco 01 maps the whole tablet onto a quarter of the screen.
+        // A config override (config.maxX/maxY) still wins in makeMapper.
+        Device.applyModelDefaults(matchedProductID: pen.productID)
+        mapper = Driver.makeMapper(config)
 
         if openHIDDevice(pen) != kIOReturnSuccess {
             emit(.message("failed to open the tablet — grant Input Monitoring to this app"))
@@ -136,7 +145,13 @@ public final class Driver {
             // to macOS was tried on the theory that macOS would generate the native
             // proximity events applications wait for; it did not, and seizing is what
             // stops the cursor drifting independently.
-            for iface in discovery?.interfaces ?? [] where iface.role != .pen {
+            //
+            // Only the interfaces of the tablet we actually opened: with two
+            // tablets attached, seizing the other one's fallbacks would take its
+            // mouse away while its pen stream is ignored. locationID identifies
+            // the physical device, which a product ID cannot do for two units.
+            for iface in discovery?.interfaces ?? []
+            where iface.role != .pen && iface.locationID == pen.locationID {
                 let result = IOHIDDeviceOpen(iface.device, IOOptionBits(kIOHIDOptionsTypeSeizeDevice))
                 emit(.message(result == kIOReturnSuccess
                     ? "seized \(iface.label) (stops macOS moving the cursor itself)"

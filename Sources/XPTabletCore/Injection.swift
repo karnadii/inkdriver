@@ -424,7 +424,7 @@ public final class EventInjector {
         // pen is in range, Firefox included, keys on this.
         event.setIntegerValueField(TabletField.mouseSubtype, value: TabletField.subtypeTabletProximity)
         event.setIntegerValueField(TabletField.proximityVendorID, value: Int64(Device.vendorID))
-        event.setIntegerValueField(TabletField.proximityTabletID, value: Int64(Device.productID))
+        event.setIntegerValueField(TabletField.proximityTabletID, value: Int64(Device.matchedProductID))
         // One id throughout, shared with the tablet point events. The vendor's
         // exact values (did 5, systemTabletID 2, pointerID 0, vendorPointerType
         // 2082) were tried and made no observable difference, so they are not
@@ -481,6 +481,6 @@ public final class EventInjector {
         // different devices to an application tracking it.
         event.setIntegerValueField(TabletField.deviceID, value: Device.tabletDeviceID)
         event.setIntegerValueField(TabletField.vendor1, value: Int64(Device.vendorID))
-        event.setIntegerValueField(TabletField.vendor2, value: Int64(Device.productID))
+        event.setIntegerValueField(TabletField.vendor2, value: Int64(Device.matchedProductID))
     }
 }

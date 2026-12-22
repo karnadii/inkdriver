@@ -60,7 +60,7 @@ public final class TabletEventPoster {
             Int32(point.x.rounded()), Int32(point.y.rounded()),
             entering ? 1 : 0,
             eraser ? Self.eraserPointerType : Self.penPointerType,
-            Int32(Device.vendorID), Int32(Device.productID),
+            Int32(Device.vendorID), Int32(Device.matchedProductID),
             Int32(Device.tabletDeviceID),
             Self.capabilityMask,
             Int32(Device.tabletDeviceID),
