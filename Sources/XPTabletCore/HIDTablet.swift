@@ -64,12 +64,14 @@ public final class HIDDiscovery {
     public let manager: IOHIDManager
     public private(set) var interfaces: [TabletInterface] = []
 
-    public init(vendorID: Int = Device.vendorID, productID: Int = Device.productID, settle: TimeInterval = 0.4) {
+    public init(vendorID: Int = Device.vendorID, productIDs: [Int] = Device.supportedProductIDs, settle: TimeInterval = 0.4) {
         manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
-        IOHIDManagerSetDeviceMatching(manager, [
-            kIOHIDVendorIDKey as String: vendorID,
-            kIOHIDProductIDKey as String: productID,
-        ] as CFDictionary)
+        IOHIDManagerSetDeviceMatchingMultiple(manager, productIDs.map { productID in
+            [
+                kIOHIDVendorIDKey as String: vendorID,
+                kIOHIDProductIDKey as String: productID,
+            ] as CFDictionary
+        } as CFArray)
         // kCFRunLoopCommonModes, not the default mode: opening a menu bar menu or a
         // modal sheet runs AppKit's event-tracking loop, which is a different mode.
         // Registered only for the default mode the driver goes deaf the moment a
@@ -88,6 +90,8 @@ public final class HIDDiscovery {
         interfaces = set.map { device in
             let page = intProperty(device, kIOHIDPrimaryUsagePageKey) ?? 0
             let usage = intProperty(device, kIOHIDPrimaryUsageKey) ?? 0
+            let productID = intProperty(device, kIOHIDProductIDKey) ?? 0
+            Device.applyModelDefaults(matchedProductID: productID)
             let role: InterfaceRole
             if page == Device.penUsagePage { role = .pen }
             else if page == 0x0D { role = .digitizer }

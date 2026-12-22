@@ -11,3 +11,6 @@
 # Local configuration and logs are never part of the package
 config.json
 *.log
+
+# Release artifacts
+*.dmg

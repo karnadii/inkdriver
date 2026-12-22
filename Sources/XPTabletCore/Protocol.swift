@@ -32,7 +32,24 @@ import Foundation
 /// `MaxOutputReportSize > 7`.
 public enum Device {
     public static let vendorID: Int = 0x28BD   // 10429
+    /// XP-Pen Deco 01 V3.
     public static let productID: Int = 0x0947  // 2375
+    /// The original XP-Pen Deco 01. Same vendor pen protocol, but its pen
+    /// interface reports 10-byte input reports and its raw coordinate range is
+    /// exactly half the V3's (measured with an edge trace: 25400 × 15875,
+    /// matching the standard digitizer descriptor's logical maxima).
+    public static let deco01ProductID: Int = 0x0902  // 2306
+    /// Every model this driver matches on HID enumeration.
+    public static let supportedProductIDs: [Int] = [productID, deco01ProductID]
+
+    /// Apply the raw sensor range of a matched model. The V3's range is the
+    /// default above; the original Deco 01 uses half of it in each axis.
+    public static func applyModelDefaults(matchedProductID: Int) {
+        if matchedProductID == deco01ProductID {
+            maxX = 25400
+            maxY = 15875
+        }
+    }
 
     /// Usage page of the vendor-defined interface that carries pen/tablet traffic.
     public static let penUsagePage: Int = 0xFF0A
@@ -59,8 +76,9 @@ public enum Device {
     public static let activeWidthMM: Double = 254.0
     public static let activeHeightMM: Double = 158.75
 
-    /// Coordinate ceiling. **Provisional** until a full-surface sweep is captured;
-    /// OTD's config for this model says 50800 × 31750.
+    /// Coordinate ceiling. Set per matched model by
+    /// `Device.applyModelDefaults` (the original Deco 01 measures
+    /// 25400 × 15875); OTD's config for the V3 says 50800 × 31750.
     public static var maxX: UInt32 = 50800
     public static var maxY: UInt32 = 31750
 
@@ -168,7 +186,10 @@ public enum ProtocolError: Error {
     case tooShort(expected: Int, got: Int)
 }
 
-/// Decoder for the 12-byte reports that arrive on the vendor interface.
+/// Decoder for the reports that arrive on the vendor interface.
+///
+/// The Deco 01 V3 sends 12-byte reports; the original Deco 01 sends 10-byte
+/// reports with the same layout for bytes 0-9 (no X/Y high-bit bytes).
 ///
 /// Byte map, derived from the vendor driver's `CTablet::OnPostTabletMouseData`
 /// (0x10000dd66) and `CTablet::OnEventCallBackEx` (0x10000d820), then confirmed
@@ -229,12 +250,12 @@ public enum ReportDecoder {
             return .command(response: status, bytes: Array(bytes.dropFirst(2)))
         }
 
-        guard bytes.count >= 12 else {
-            return .unknown(prefix: Array(bytes.prefix(min(9, bytes.count))))
-        }
-
-        let x = UInt32(bytes[2]) | (UInt32(bytes[3]) << 8) | (UInt32(bytes[10]) << 16)
-        let y = UInt32(bytes[4]) | (UInt32(bytes[5]) << 8) | (UInt32(bytes[11]) << 16)
+        // The Deco 01 (non-V3) sends 10-byte reports: the same layout without
+        // the X/Y high-bit bytes [10] and [11]. The V3 sends 12.
+        let xHigh: UInt32 = bytes.count > 10 ? UInt32(bytes[10]) << 16 : 0
+        let yHigh: UInt32 = bytes.count > 11 ? UInt32(bytes[11]) << 16 : 0
+        let x = UInt32(bytes[2]) | (UInt32(bytes[3]) << 8) | xHigh
+        let y = UInt32(bytes[4]) | (UInt32(bytes[5]) << 8) | yHigh
         let pressure = UInt16(bytes[6]) | (UInt16(bytes[7] & 0x3F) << 8)
 
         // Express keys are not yet characterised on hardware. If the status high
